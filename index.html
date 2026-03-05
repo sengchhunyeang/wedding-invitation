@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wedding Invitation</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-pink-50 flex items-center justify-center min-h-screen">
+
+<div class="max-w-md bg-white rounded-xl shadow-lg p-8 text-center">
+  <h1 class="text-3xl font-bold text-pink-600 mb-4">You're Invited!</h1>
+  <h2 class="text-2xl font-semibold text-gray-800 mb-6">
+    <span id="greeting"></span> <span id="guest-name">Guest</span>,
+  </h2>
+  
+  <p id="message" class="text-gray-700 mb-4"></p>
+  <p id="date" class="text-gray-700 mb-4"></p>
+  <p id="location" class="text-gray-700 mb-4"></p>
+  <p id="footer" class="text-gray-500 italic mb-4"></p>
+
+  <div class="mt-6 flex justify-center gap-4">
+    <button id="print-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-6 rounded-full"></button>
+    <button id="export-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-6 rounded-full"></button>
+  </div>
+
+  <div class="mt-4">
+    <button onclick="setLanguage('en')" class="px-4 py-2 bg-gray-200 rounded">English</button>
+    <button onclick="setLanguage('kh')" class="px-4 py-2 bg-gray-200 rounded">ខ្មែរ</button>
+  </div>
+</div>
+
+<script>
+const translations = {
+  en: {
+    greeting: "Dear",
+    message: "We are thrilled to invite you to our wedding celebration.",
+    date: "Date: June 10, 2026",
+    location: "Location: Phnom Penh",
+    footer: "We hope you can join us for this special day!",
+    print: "Print Invite",
+    export: "Export Guest List"
+  },
+  kh: {
+    greeting: "សូមអញ្ជើញចូលរួម",
+    message: "យើងមានមោទនភាពអញ្ជើញអ្នកចូលរួមពិធីមង្គលការរបស់យើង។",
+    date: "កាលបរិច្ឆេទ៖ ១០ មិថុនា ២០២៦",
+    location: "ទីតាំង៖ ភ្នំពេញ",
+    footer: "យើងសង្ឃឹមថាអ្នកអាចចូលរួមបាន!",
+    print: "បោះពុម្ពការអញ្ជើញ",
+    export: "នាំចេញបញ្ជីភ្ញៀវ"
+  }
+};
+
+let allGuests = [];
+let currentLang = 'en';
+
+// Load guests.json
+fetch('guests.json')
+  .then(res => res.json())
+  .then(guests => {
+    allGuests = guests;
+
+    // URL params
+    const urlParams = new URLSearchParams(window.location.search);
+    const guestId = urlParams.get('id');
+    const langParam = urlParams.get('lang');
+    if(langParam && ['en','kh'].includes(langParam)) currentLang = langParam;
+
+    const guest = guests.find(g => g.id === guestId);
+    if(guest){
+      document.getElementById('guest-name').textContent = currentLang === 'en' ? guest.name_en : guest.name_kh;
+    } else {
+      document.getElementById('guest-name').textContent = 'Guest';
+    }
+
+    updateText();
+  });
+
+// Update all text
+function updateText() {
+  const t = translations[currentLang];
+  document.getElementById('greeting').textContent = t.greeting;
+  document.getElementById('message').textContent = t.message;
+  document.getElementById('date').textContent = t.date;
+  document.getElementById('location').textContent = t.location;
+  document.getElementById('footer').textContent = t.footer;
+  document.getElementById('print-btn').textContent = t.print;
+  document.getElementById('export-btn').textContent = t.export;
+}
+
+// Switch language
+function setLanguage(lang){
+  if(['en','kh'].includes(lang)){
+    currentLang = lang;
+    const urlParams = new URLSearchParams(window.location.search);
+    const guestId = urlParams.get('id');
+    const guest = allGuests.find(g => g.id === guestId);
+    if(guest){
+      document.getElementById('guest-name').textContent = currentLang === 'en' ? guest.name_en : guest.name_kh;
+    }
+    updateText();
+  }
+}
+
+// Export guest list with both names and URL
+document.getElementById('export-btn').addEventListener('click', () => {
+  if(allGuests.length === 0) return alert('No guests to export');
+
+  const siteBase = window.location.origin + window.location.pathname.split('/').slice(0,-1).join('/') + '/index.html';
+
+  const data = allGuests.map(g => ({
+    Name_English: g.name_en,
+    Name_Khmer: g.name_kh,
+    AddressURL: `${siteBase}?id=${g.id}`
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Guests');
+
+  XLSX.writeFile(workbook, 'GuestList.xlsx');
+});
+</script>
+
+</body>
+</html>
